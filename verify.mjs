@@ -1,0 +1,10 @@
+import { readFileSync, existsSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const html = readFileSync('dist/index.html', 'utf8');
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+assert.equal(new Set(ids).size, ids.length, 'Every section/control must have a unique id');
+for (const [, anchor] of html.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(anchor), `Missing anchor: ${anchor}`);
+for (const [, asset] of html.matchAll(/(?:src|href)="(assets\/[^"#]+|style\.css|app\.js)"/g)) assert(existsSync(`dist/${asset}`), `Missing asset: ${asset}`);
+for (const text of ['Shipping mechanism', 'GST & billing', 'Content management', 'Coupons & discounts', 'Basic SEO', 'Orders dashboard', 'Inventory management', 'Out-of-stock controls', 'Product discounts']) assert(html.includes(text), `Missing proposal requirement: ${text}`);
+assert.equal((html.match(/role="tab"/g) || []).length, 6);
+console.log('PASS: all anchors, assets, unique IDs, feature controls and required proposal topics.');
