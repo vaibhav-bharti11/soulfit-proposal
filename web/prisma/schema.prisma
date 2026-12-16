@@ -1,0 +1,298 @@
+// Soulfit content and commerce schema.
+// One connection string in one place: DATABASE_URL. Moving regions is an env change.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  localName   String
+  latin       String
+  kind        String
+  weightLabel String
+  price       Int
+  stock       Int      @default(0)
+  imagePath   String
+  imageAlt    String
+  tagline     String
+  summary     String
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  sections   ProductSection[]
+  facts      NutritionFact[]
+  orderItems OrderItem[]
+  offers     OfferProduct[]
+
+  @@index([position])
+}
+
+model ProductSection {
+  id        String  @id @default(cuid())
+  productId String
+  key       String
+  position  Int     @default(0)
+  body      String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, key, position])
+  @@index([productId])
+}
+
+model NutritionFact {
+  id        String  @id @default(cuid())
+  productId String
+  label     String
+  value     String
+  position  Int     @default(0)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+model Order {
+  id     String @id @default(cuid())
+  number String @unique
+  status String @default("new")
+
+  customerName  String
+  customerEmail String
+  customerPhone String
+
+  addressLine1 String
+  addressLine2 String?
+  city         String
+  state        String
+  postalCode   String
+  country      String @default("India")
+
+  notes       String?
+  subtotal    Int
+  deliveryFee Int
+  discount    Int     @default(0)
+  total       Int
+
+  // Snapshot of the offer as it was charged, so later edits or deletes cannot rewrite history.
+  offerId   String?
+  offerName String?
+  offerCode String?
+  offer     Offer?  @relation(fields: [offerId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items  OrderItem[]
+  events OrderEvent[]
+
+  @@index([createdAt])
+  @@index([status])
+  @@index([offerId])
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  productId String?
+  slug      String
+  name      String
+  weightLabel String
+  unitPrice Int
+  quantity  Int
+  lineTotal Int
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+}
+
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  status    String
+  note      String?
+  createdAt DateTime @default(now())
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model OrderCounter {
+  day String @id
+  seq Int    @default(0)
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  reference String   @unique
+  name      String
+  email     String
+  subject   String
+  body      String
+  status    String   @default("new")
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("admin")
+  createdAt    DateTime @default(now())
+  lastSeenAt   DateTime?
+
+  sessions AdminSession[]
+}
+
+model AdminSession {
+  id          String   @id @default(cuid())
+  tokenHash   String   @unique
+  adminUserId String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  userAgent   String?
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
+}
+
+model PageContent {
+  id        String   @id @default(cuid())
+  pageKey   String   @unique
+  label     String
+  updatedAt DateTime @updatedAt
+
+  blocks ContentBlock[]
+}
+
+model ContentBlock {
+  id            String   @id @default(cuid())
+  pageContentId String
+  key           String
+  kind          String   @default("text")
+  value         String
+  position      Int      @default(0)
+  updatedAt     DateTime @updatedAt
+
+  page PageContent @relation(fields: [pageContentId], references: [id], onDelete: Cascade)
+
+  @@unique([pageContentId, key])
+  @@index([pageContentId])
+}
+
+model JournalArticle {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  dek         String
+  readingTime String
+  imagePath   String
+  imageAlt    String
+  publishedAt DateTime
+  position    Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  blocks JournalBlock[]
+}
+
+model JournalBlock {
+  id        String @id @default(cuid())
+  articleId String
+  type      String
+  text      String
+  position  Int    @default(0)
+  article   JournalArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([articleId])
+}
+
+model SiteSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model MediaAsset {
+  id        String   @id @default(cuid())
+  path      String   @unique
+  bucket    String   @default("media")
+  mimeType  String
+  bytes     Int
+  width     Int?
+  height    Int?
+  alt       String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model NavItem {
+  id       String @id @default(cuid())
+  area     String
+  column   String @default("main")
+  label    String
+  href     String
+  position Int    @default(0)
+
+  @@index([area, column, position])
+}
+
+model FaqItem {
+  id       String @id @default(cuid())
+  question String
+  answer   String
+  position Int    @default(0)
+}
+
+model PageSeo {
+  id          String  @id @default(cuid())
+  pageKey     String  @unique
+  title       String
+  description String
+  ogImagePath String?
+}
+
+model Offer {
+  id           String    @id @default(cuid())
+  name         String
+  code         String?   @unique
+  scope        String    @default("all") // all | products | product
+  discountType String // percent | flat | price
+  value        Int // percent points, rupees off, or the fixed price in rupees
+  startsAt     DateTime?
+  endsAt       DateTime?
+  minSubtotal  Int       @default(0)
+  usageCap     Int? // null means no cap
+  perPhoneOnce Boolean   @default(false)
+  disabled     Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  products OfferProduct[]
+  orders   Order[]
+
+  @@index([code])
+}
+
+model OfferProduct {
+  id        String  @id @default(cuid())
+  offerId   String
+  productId String
+  offer     Offer   @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([offerId, productId])
+  @@index([productId])
+}
